@@ -1,6 +1,6 @@
 /* Cofrinho · service worker: abre offline depois da primeira visita.
    Para publicar uma nova versão do app, aumente CACHE. */
-var CACHE = "cofrinho-v2";
+var CACHE = "cofrinho-v3";
 var SHELL = ["./", "./index.html", "./manifest.webmanifest", "./firebase-config.js", "./sync.js", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/maskable-512.png", "./icons/apple-touch-icon.png"];
 
 self.addEventListener("install", function(e){

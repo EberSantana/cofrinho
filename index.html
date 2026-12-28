@@ -130,6 +130,13 @@ h2{font-size:18px;font-weight:600}
 .sq[aria-pressed="true"] .k{color:var(--accent)}
 .sq[aria-pressed="true"]::after{content:"";position:absolute;top:6px;right:6px;width:14px;height:14px;border-radius:50%;background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232b1d00' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L19 7'/%3E%3C/svg%3E") center/9px no-repeat}
 .sq.hide{display:none}
+.sq.hint{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.pages{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.pages button{font:inherit;font-size:13px;font-weight:700;min-height:44px;padding:6px 4px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--muted);cursor:pointer;font-variant-numeric:tabular-nums}
+.pages button[aria-pressed="true"]{background:var(--hero);border-color:var(--hero);color:var(--hero-ink)}
+.sg{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:end;margin-bottom:16px}
+.sg label{flex:0 1 230px}.sg p{flex:1 1 100%;margin:0;font-size:14px}
+.pages[hidden],.sg[hidden],.cfg label[hidden],#credit[hidden]{display:none}
 .gfoot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px;font-size:13px;color:var(--muted)}
 
 /* formulários */
@@ -353,8 +360,16 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--brand);min-heigh
         <button type="button" data-f="done" aria-pressed="false">Guardados</button>
       </div>
     </div>
+    <form class="sg" id="sgForm" novalidate hidden>
+      <label for="sgVal">Quanto você pode guardar hoje?<span class="field"><span class="pre">R$</span><input id="sgVal" type="number" min="0.05" step="0.01" inputmode="decimal" placeholder="50,00"></span></label>
+      <button class="btn ghost" type="submit">Sugerir quadrados</button>
+      <button class="btn" type="button" id="sgMark" hidden>Marcar sugeridos</button>
+      <p id="sgTxt" role="status"></p>
+    </form>
+    <div class="pages" id="pages" role="group" aria-label="Folhas da cartela" hidden></div>
     <div class="grid" id="grid"></div>
     <div class="gfoot"><span id="gridInfo"></span><span id="gridNext"></span></div>
+    <p class="gfoot" id="credit" hidden><span>Ideia do desafio: <a href="https://www.instagram.com/reel/DhdF4bDv2hl/" target="_blank" rel="noopener" style="color:inherit">@controlizze.app no Instagram</a></span></p>
   </section>
 
   <section class="two">
@@ -375,7 +390,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--brand);min-heigh
   <section class="card" id="cfgCard">
     <div class="head"><div><h2>Ajustar o desafio</h2><p>Mudar a meta ou o modelo gera uma cartela nova. Os depósitos extras são mantidos.</p></div></div>
     <form class="cfg" id="cfgForm" novalidate>
-      <label for="cGoal">Meta<span class="field"><span class="pre">R$</span><input id="cGoal" type="number" min="100" step="100" inputmode="numeric" aria-describedby="cGoalErr"></span><p class="err" id="cGoalErr" role="alert" hidden></p></label>
+      <label for="cGoal" id="cGoalL">Meta<span class="field"><span class="pre">R$</span><input id="cGoal" type="number" min="100" step="100" inputmode="numeric" aria-describedby="cGoalErr"></span><p class="err" id="cGoalErr" role="alert" hidden></p></label>
       <label for="cStart">Início<input id="cStart" type="date" required></label>
       <label for="cEnd">Fim<input id="cEnd" type="date" aria-describedby="cEndErr"><p class="err" id="cEndErr" role="alert" hidden></p></label>
       <label for="cMode">Modelo
@@ -383,6 +398,15 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--brand);min-heigh
           <option value="cartela">Cartela de 100 quadrados</option>
           <option value="progressivo">52 semanas crescente</option>
           <option value="fixo">52 semanas fixo</option>
+          <option value="centavos">Desafio dos 10 centavos</option>
+        </select>
+      </label>
+      <label for="cStep" id="cStepL" hidden>Meta
+        <select id="cStep">
+          <option value="40">R$ 25.027,80 (sobe 40 centavos)</option>
+          <option value="20">R$ 12.531,60 (sobe 20 centavos)</option>
+          <option value="10">R$ 6.283,50 (sobe 10 centavos)</option>
+          <option value="5">R$ 3.159,45 (sobe 5 centavos)</option>
         </select>
       </label>
       <button class="btn ghost" type="submit">Aplicar e gerar cartela</button>
@@ -441,7 +465,10 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--brand);min-heigh
 (function(){
   var LS_KEY = "cofre2027.v1";
   var brl = new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL",minimumFractionDigits:0,maximumFractionDigits:2});
-  function fmt(v){ return brl.format(v); }
+  var brlC = new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
+  /* valores inteiros sem casas decimais; com centavos, sempre duas (0,10 e não 0,1) */
+  function fmt(v){ v = r2(v); return (v % 1 ? brlC : brl).format(v); }
+  function r2(v){ return Math.round(v*100)/100; }
   function $(id){ return document.getElementById(id); }
 
   var state = defaults();
@@ -464,8 +491,18 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--brand);min-heigh
     vals[order[0]] += diff;
     return vals;
   }
+  /* Desafio dos 10 centavos: 354 depósitos a partir de R$ 0,10. A meta define o degrau (em centavos). */
+  var CENT_N = 354, CENT_STEPS = [5,10,20,40];
+  function centGoal(step){ return (CENT_N*10 + step*CENT_N*(CENT_N-1)/2)/100; }
+  function centStep(goal){ return CENT_STEPS.filter(function(s){ return centGoal(s) === goal; })[0] || 0; }
+  function unitName(){ return state.mode === "cartela" || state.mode === "centavos" ? "Quadrado " : "Semana "; }
   function buildValues(s){
     var n, vals, i;
+    if(s.mode === "centavos"){
+      var st = centStep(s.goal) || 40;
+      vals = []; for(i=0;i<CENT_N;i++) vals.push((10 + st*i)/100);
+      return vals;
+    }
     if(s.mode === "fixo"){
       n = 52; var base = Math.floor(s.goal/n), rem = s.goal - base*n;
       vals = []; for(i=0;i<n;i++) vals.push(base + (i<rem?1:0));
@@ -494,9 +531,9 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--brand);min-heigh
     var vals = buildValues(state), grid = 0;
     state.done.forEach(function(i){ if(vals[i]!=null) grid += vals[i]; });
     var extra = state.extras.reduce(function(a,e){ return a+e.value; },0);
-    return {vals:vals, saved:grid+extra, grid:grid, extra:extra};
+    return {vals:vals, saved:r2(grid+extra), grid:r2(grid), extra:r2(extra)};
   }
-  var filter = "all";
+  var filter = "all", page = 0, hint = [], PER = 60;
   function render(){
     var t = totals(), goal = state.goal, saved = t.saved;
     var pct = Math.min(100, saved/goal*100), left = Math.max(0, goal-saved);
@@ -537,20 +574,30 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--brand);min-heigh
     $("barExp").style.display = (td < s || td > e) ? "none" : "";
     $("bar").setAttribute("aria-valuenow", Math.round(pct));
     $("bar").setAttribute("aria-label", "Progresso da meta: " + Math.round(pct) + "%");
-    var ms = ""; [10,25,50,75,100].forEach(function(m){ ms += '<b class="'+(pct>=m?"on":"")+'">'+m+'%<em class="num">'+fmt(goal*m/100).replace(/,00$/,"")+'</em></b>'; });
+    var ms = ""; [10,25,50,75,100].forEach(function(m){ ms += '<b class="'+(pct>=m?"on":"")+'">'+m+'%<em class="num">'+fmt(Math.round(goal*m/100))+'</em></b>'; });
     $("ms").innerHTML = ms;
 
-    var names = {cartela:"Cartela de 100 quadrados", progressivo:"52 semanas · valor crescente", fixo:"52 semanas · valor fixo"};
+    var names = {cartela:"Cartela de 100 quadrados", progressivo:"52 semanas · valor crescente", fixo:"52 semanas · valor fixo", centavos:"Desafio dos 10 centavos"};
     $("gridTitle").textContent = names[state.mode];
     $("gridInfo").textContent = doneCount + " de " + t.vals.length + " marcados · " + fmt(t.grid) + " na cartela";
     var pend = t.vals.map(function(v,i){return i;}).filter(function(i){return state.done.indexOf(i)<0;});
     $("gridNext").textContent = pend.length ? pend.length + " pendentes" : "Cartela completa";
-    var html = "";
+    var html = "", cent = state.mode === "centavos", shown = null;
+    $("sgForm").hidden = $("credit").hidden = !cent;
+    if(cent){
+      var list = t.vals.map(function(v,i){return i;}).filter(function(i){ var on = state.done.indexOf(i)>-1; return filter==="all" || (filter==="done") === on; });
+      var np = Math.ceil(list.length/PER); page = Math.max(0, Math.min(page, np-1));
+      shown = list.slice(page*PER, page*PER+PER);
+      var ph = ""; for(var q=0;q<np;q++) ph += '<button type="button" data-p="'+q+'" aria-pressed="'+(q===page)+'" aria-label="Folha '+(q+1)+', a partir de '+fmt(t.vals[list[q*PER]])+'">'+(q+1)+'</button>';
+      $("pages").innerHTML = ph; $("pages").hidden = np < 2;
+      if(!shown.length) html = '<p class="empty" style="grid-column:1/-1">'+(filter==="done" ? "Nenhum quadrado guardado ainda." : "Nenhum quadrado pendente.")+'</p>';
+    } else $("pages").hidden = true;
     t.vals.forEach(function(v,i){
+      if(shown && shown.indexOf(i) < 0) return;
       var on = state.done.indexOf(i) > -1;
       var hide = (filter==="todo" && on) || (filter==="done" && !on);
-      var k = state.mode === "cartela" ? (i+1<10?"0":"") + (i+1) : "SEM " + (i+1);
-      html += '<button type="button" class="sq'+(hide?' hide':'')+'" data-i="'+i+'" aria-pressed="'+on+'" aria-label="'+(state.mode==="cartela"?"Quadrado ":"Semana ")+(i+1)+', '+fmt(v)+(on?', guardado':'')+'"><span class="k">'+k+'</span><span class="a">'+fmt(v).replace("R$ ","")+'</span></button>';
+      var k = unitName() === "Quadrado " ? (i+1<10?"0":"") + (i+1) : "SEM " + (i+1);
+      html += '<button type="button" class="sq'+(hide?' hide':'')+(cent && hint.indexOf(i)>-1?' hint':'')+'" data-i="'+i+'" aria-pressed="'+on+'" aria-label="'+unitName()+(i+1)+', '+fmt(v)+(on?', guardado':'')+'"><span class="k">'+k+'</span><span class="a">'+fmt(v).replace("R$ ","")+'</span></button>';
     });
     $("grid").innerHTML = html;
 
@@ -571,7 +618,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--brand);min-heigh
     function X(ms){ return pl + (Math.min(Math.max(ms,s0),e0)-s0)/span*(W-pl-pr); }
     function Y(v){ return pt + (1-Math.min(1,v/goal))*(H-pt-pb); }
     var fb = iso(today()), ev = [];
-    state.done.forEach(function(i){ if(t.vals[i]!=null) ev.push({d:state.dates[i]||fb, v:t.vals[i], o:(state.mode==="cartela"?"Quadrado ":"Semana ")+(i+1)}); });
+    state.done.forEach(function(i){ if(t.vals[i]!=null) ev.push({d:state.dates[i]||fb, v:t.vals[i], o:unitName()+(i+1)}); });
     state.extras.forEach(function(x){ ev.push({d:x.date, v:x.value, o:x.note||"Depósito extra"}); });
     ev.sort(function(a,b){ return a.d<b.d?-1:a.d>b.d?1:0; });
     var cum = 0, rows = ev.map(function(x){ cum += x.v; return {d:x.d,o:x.o,v:x.v,c:cum}; });
@@ -602,7 +649,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--brand);min-heigh
   window.addEventListener("resize", function(){ clearTimeout(rz); rz = setTimeout(function(){ drawChart(totals()); }, 120); });
   document.querySelector(".seg").addEventListener("click", function(ev){
     var b = ev.target.closest("[data-f]"); if(!b) return;
-    filter = b.getAttribute("data-f");
+    filter = b.getAttribute("data-f"); page = 0;
     document.querySelectorAll(".seg [data-f]").forEach(function(x){ x.setAttribute("aria-pressed", x===b); });
     render();
   });
@@ -640,7 +687,8 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--brand);min-heigh
     if(!d || typeof d !== "object") return b;
     ["goal","seed"].forEach(function(k){ if(typeof d[k]==="number" && isFinite(d[k])) b[k]=d[k]; });
     ["start","end"].forEach(function(k){ if(/^\d{4}-\d{2}-\d{2}$/.test(d[k]||"")) b[k]=d[k]; });
-    if(["cartela","progressivo","fixo"].indexOf(d.mode)>-1) b.mode = d.mode;
+    if(["cartela","progressivo","fixo","centavos"].indexOf(d.mode)>-1) b.mode = d.mode;
+    if(b.mode === "centavos" && !centStep(b.goal)) b.goal = centGoal(40);
     if(Array.isArray(d.done)) b.done = d.done.filter(function(i){return Number.isInteger(i)&&i>=0;});
     if(d.dates && typeof d.dates === "object") Object.keys(d.dates).forEach(function(k){ if(/^\d{4}-\d{2}-\d{2}$/.test(d.dates[k]||"")) b.dates[k] = d.dates[k]; });
     b.introDismissed = d.introDismissed === true;
@@ -698,6 +746,41 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--brand);min-heigh
     toggleSquare(+b.getAttribute("data-i"), false);
   });
 
+  /* ---------- desafio dos 10 centavos: folhas e sugestão ---------- */
+  $("pages").addEventListener("click", function(ev){
+    var b = ev.target.closest("[data-p]"); if(!b) return;
+    page = +b.getAttribute("data-p"); render();
+    $("pages").children[page].focus();
+  });
+  function clearHint(msg){ hint = []; $("sgMark").hidden = true; $("sgTxt").textContent = msg || ""; }
+  $("sgForm").addEventListener("submit", function(ev){
+    ev.preventDefault();
+    var rest = Math.round(parseFloat($("sgVal").value)*100), vals = buildValues(state), i, c;
+    clearHint();
+    if(!(rest > 0)){ $("sgTxt").textContent = "Informe um valor maior que zero."; $("sgVal").focus(); render(); return; }
+    /* do maior para o menor: usa o valor com poucos quadrados */
+    for(i=vals.length-1; i>=0 && hint.length<6; i--){
+      c = Math.round(vals[i]*100);
+      if(state.done.indexOf(i) < 0 && c <= rest){ hint.push(i); rest -= c; }
+    }
+    if(!hint.length){ $("sgTxt").textContent = "Nenhum quadrado pendente cabe nesse valor."; render(); return; }
+    $("sgTxt").textContent = "Sugestão: " + hint.map(function(i){ return fmt(vals[i]); }).join(" + ") + (rest ? ". Sobram " + fmt(rest/100) + "." : ". Usa o valor exato.");
+    $("sgMark").hidden = false;
+    var pend = vals.map(function(v,i){return i;}).filter(function(i){ return filter==="all" || state.done.indexOf(i)<0; });
+    if(filter !== "done") page = Math.floor(pend.indexOf(hint[0])/PER);
+    render();
+  });
+  $("sgMark").addEventListener("click", function(){
+    var ids = hint.filter(function(i){ return state.done.indexOf(i) < 0; }), vals = buildValues(state), sum = 0;
+    ids.forEach(function(i){ state.done.push(i); state.dates[i] = iso(today()); sum += vals[i]; });
+    clearHint(); $("sgVal").value = ""; persist(); render();
+    toast(fmt(sum) + " guardado. Total: " + fmt(totals().saved), function(){
+      state.done = state.done.filter(function(i){ return ids.indexOf(i) < 0; });
+      ids.forEach(function(i){ delete state.dates[i]; });
+      persist(); render();
+    });
+  });
+
   /* ---------- erros junto ao campo ---------- */
   function setErr(inputId, errId, msg){
     var el = $(errId), inp = $(inputId);
@@ -727,18 +810,21 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--brand);min-heigh
     persist(); render();
     if(removed) toast("Depósito de " + fmt(removed.value) + " removido.", function(){ state.extras.push(removed); persist(); render(); });
   });
-  function fillCfg(){ $("cGoal").value = state.goal; $("cStart").value = state.start; $("cEnd").value = state.end; $("cMode").value = state.mode; }
+  function fillCfg(){ $("cGoal").value = state.goal; $("cStart").value = state.start; $("cEnd").value = state.end; $("cMode").value = state.mode; $("cStep").value = String((state.mode==="centavos" && centStep(state.goal)) || 40); cfgFields(); }
+  function cfgFields(){ var c = $("cMode").value === "centavos"; $("cGoalL").hidden = c; $("cStepL").hidden = !c; }
+  $("cMode").addEventListener("change", function(){ setErr("cGoal","cGoalErr",""); if($("cMode").value !== "centavos" && !Number.isInteger(+$("cGoal").value)) $("cGoal").value = Math.round(+$("cGoal").value); cfgFields(); });
   var nextCfg = null;
   function applyCfg(c){
     var changed = c.goal !== state.goal || c.mode !== state.mode;
     state.goal = c.goal; state.start = c.start; state.end = c.end; state.mode = c.mode;
-    if(changed){ state.done = []; state.dates = {}; state.seed = Math.floor(Math.random()*1e6); }
+    if(changed){ state.done = []; state.dates = {}; state.seed = Math.floor(Math.random()*1e6); page = 0; clearHint(); }
     persist(); render(); fillCfg();
     toast("Desafio atualizado.");
   }
   $("cfgForm").addEventListener("submit", function(ev){
     ev.preventDefault();
     var c = {goal:Math.round(parseFloat($("cGoal").value)), start:$("cStart").value, end:$("cEnd").value, mode:$("cMode").value};
+    if(c.mode === "centavos") c.goal = centGoal(+$("cStep").value);
     var bad = false;
     if(!(c.goal>=100)){ setErr("cGoal","cGoalErr","Informe uma meta de pelo menos R$ 100."); bad = true; } else setErr("cGoal","cGoalErr","");
     if(!c.start || !c.end){ setErr("cEnd","cEndErr","Preencha as duas datas."); bad = true; }
@@ -760,7 +846,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--brand);min-heigh
   function totalsFor(st){
     var vals = buildValues(st), g = 0;
     st.done.forEach(function(i){ if(vals[i]!=null) g += vals[i]; });
-    return {saved: g + st.extras.reduce(function(a,e){ return a+e.value; },0), done: st.done.length, extras: st.extras.length};
+    return {saved: r2(g + st.extras.reduce(function(a,e){ return a+e.value; },0)), done: st.done.length, extras: st.extras.length};
   }
   function writeLocal(){
     try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){}
@@ -770,7 +856,7 @@ details.more summary{cursor:pointer;font-weight:700;color:var(--brand);min-heigh
     onChange: null,
     getState: function(){ return JSON.parse(JSON.stringify(state)); },
     summary: function(d){ return totalsFor(normalize(d)); },
-    replaceState: function(d){ state = normalize(d); writeLocal(); fillCfg(); render(); },
+    replaceState: function(d){ state = normalize(d); clearHint(); writeLocal(); fillCfg(); render(); },
     touch: function(){ state.updatedAt = Date.now(); writeLocal(); },
     toast: toast
   };

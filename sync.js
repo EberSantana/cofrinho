@@ -54,7 +54,7 @@ async function boot() {
 
   function hasData(st) { return (st.done && st.done.length > 0) || (st.extras && st.extras.length > 0); }
   function sum(st) { const s = app.summary(st); return fmtMoney(s.saved) + " (" + s.done + " quadrados, " + s.extras + " extras)"; }
-  function fmtMoney(v) { return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
+  function fmtMoney(v) { return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }); }
 
   function onSnap(snap) {
     if (snap.metadata && snap.metadata.hasPendingWrites) return;

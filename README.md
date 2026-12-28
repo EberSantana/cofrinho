@@ -6,10 +6,11 @@ Sistema web de economia no formato de **desafio de cartela**: o usuário define 
 
 ## Funcionalidades
 
-- **Três modelos de desafio**
+- **Quatro modelos de desafio**
   - Cartela de 100 quadrados com valores embaralhados
   - 52 semanas com valor crescente
   - 52 semanas com valor fixo
+  - Desafio dos 10 centavos: 354 depósitos a partir de R$ 0,10, com metas de R$ 3.159,45 a R$ 25.027,80, folhas de 60 quadrados e sugestão do que marcar com o valor disponível (ideia de [@controlizze.app](https://www.instagram.com/reel/DhdF4bDv2hl/))
 - **Soma exata da meta**: os valores são ajustados para que a cartela feche exatamente o total definido.
 - **Painel de resumo**: anel de progresso, total guardado, quanto falta, ritmo (adiantado, no ritmo ou atrasado em relação ao previsto para a data) e valor necessário por semana para chegar à meta.
 - **Marcos de progresso**: 10%, 25%, 50%, 75% e 100%, com a marca de onde você deveria estar hoje.
